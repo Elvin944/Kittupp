@@ -209,7 +209,7 @@ $('eS').onclick=async()=>{Object.assign(eb,{title:$('eT').value||'Adsız',author
 $('eD').onclick=async()=>{if(!confirm('Kitab silinsin?'))return;books=books.filter(x=>x!==eb);await tx('readwrite',s=>s.delete(eb.id));$('md').hidden=true;draw()};
 /* oxuyucu */
 let cur=null,sp=0,tot=1,W=600,H=400,G=60,fs=S.fs||18,two=false;
-function openBook(b){const ft=fixEnc(b.text);if(ft!==b.text){b.text=ft;put(b)}cur=b;$('rd').hidden=false;dk();$('rt').textContent=b.title.replace(/_/g,' ');if(b.st!=='done'&&b.st!=='reading'){b.st='reading';put(b)}
+function openBook(b){const ft=fixEnc(b.text);if(ft!==b.text&&qok(ft)){b.text=ft;put(b)}cur=b;$('rd').hidden=false;dk();$('rt').textContent=b.title.replace(/_/g,' ');if(b.st!=='done'&&b.st!=='reading'){b.st='reading';put(b)}
 const c=$('cols');c.innerHTML='';const h=document.createElement('h2');h.textContent=b.title.replace(/_/g,' ');c.append(h);
 b.text.split(/\n+/).forEach(l=>{if(l.trim()){const p=document.createElement('p');p.textContent=l.trim();c.append(p)}});layout(b.pos||0)}
 function layout(r){two=innerWidth>760;const px=two?48:20;W=Math.min(innerWidth-2*px,1300);
@@ -406,11 +406,11 @@ $('eTr').onclick=()=>{$('md').hidden=true;translateBook(eb)};
 
 /* ===== LİBRUM 4: mətn keyfiyyəti, kodlaşdırma, OCR, PDF səhifə ===== */
 const WS=new Set('və bir bu ilə də da üçün kimi ki o daha çox amma ancaq isə belə olan idi etdi ya hər nə mən sən biz ve için ile de ne çok ama gibi ben sen mi her и в не на что он она я с как это но то а по его был все так the and of to in is that it was he for with as his on be at by'.split(' '));
-function qok(t){if(t.trim().length<20)return false;const x=t.length>25000?t.slice(Math.floor(t.length*.1),Math.floor(t.length*.1)+20000):t,w=x.toLowerCase().match(/\p{L}+/gu)||[];if(w.length<150)return true;let h=0;for(const a of w)if(WS.has(a))h++;return h/w.length>=.06}
+function qok(t){if(t.trim().length<20)return false;const x=t.length>25000?t.slice(Math.floor(t.length*.1),Math.floor(t.length*.1)+20000):t,w=x.toLowerCase().match(/\p{L}+/gu)||[];const ns=x.replace(/\s/g,'').length,lt=(x.match(/\p{L}/gu)||[]).length;if(!ns||lt/ns<.55||(x.match(/\uFFFD/g)||[]).length>3)return false;if(w.length<150)return true;let h=0;for(const a of w)if(WS.has(a))h++;return h/w.length>=.06}
 let R1251=null;
 fixEnc=function(t){if(qok(t))return t;const sm=t.slice(0,30000),F=[s=>{const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);u[i]=c<256?c:(C1252[c]||63)}return u}];
 if(/[\u0400-\u04ff]/.test(sm)){if(!R1251){R1251={};const d=new TextDecoder('windows-1251');for(let b=128;b<256;b++)R1251[d.decode(new Uint8Array([b])).charCodeAt(0)]=b}F.push(s=>{const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);u[i]=c<128?c:(R1251[c]||63)}return u})}
-for(const f of F)for(const e of ['utf-8','windows-1251','windows-1254','windows-1257','windows-1250','iso-8859-9','koi8-r','ibm866']){try{const r=new TextDecoder(e).decode(f(sm));if(r!==sm&&qok(r))return new TextDecoder(e).decode(f(t))}catch(x){}}return t};
+for(const f of F)for(const e of ['utf-8','windows-1251','windows-1254','windows-1257','windows-1250','iso-8859-9','koi8-r','ibm866']){try{const r=new TextDecoder(e).decode(f(sm));if(r!==sm&&!r.includes('\uFFFD')&&qok(r))return new TextDecoder(e).decode(f(t))}catch(x){}}return t};
 const _ob3=openBook;openBook=function(b){_ob3(b);if(!qok(b.text))setTimeout(()=>toast('⚠ Bu kitabın mətni oxunmur (PDF şrifti pozuqdur). Faylı yenidən yüklə və OCR seç'),900)};
 /* PDF səhifə nömrəsi */
 const _go4=go;go=function(i,d){_go4(i,d);if(cur&&cur.pp&&!dr){const p=Math.max(1,Math.min(cur.pp,Math.ceil((tot>1?(sp+1)/tot:1)*cur.pp)));$('pg').textContent=(sp+1)+' / '+tot+' · PDF səh. '+p+'/'+cur.pp}};

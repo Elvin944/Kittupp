@@ -114,6 +114,7 @@ background:repeating-linear-gradient(to bottom,transparent 0 190px,var(--rail) 1
 <button id="eR">Şəkli sil (rəngə qayıt)</button>
 <label style="font-size:14px"><input id="eH" type="checkbox" style="width:auto"> Üzərindəki yazını gizlət</label>
 <button id="eTr">🌐 Azərbaycan dilinə tərcümə et</button>
+<button id="eOc">🔎 OCR ilə oxu (şrift problemi olan PDF)</button>
 <div style="display:flex;gap:8px"><button id="eS" style="flex:1">Yadda saxla</button><button id="eD">🗑</button><button id="eX">Bağla</button></div>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -188,18 +189,18 @@ sh.style.minHeight=rows*210+'px'}
 addEventListener('resize',()=>{if($('rd').hidden)draw()});
 /* yükləmə */
 $('file').onchange=async e=>{for(const f of e.target.files){toast('Yüklənir: '+f.name+' ('+(books.length+1)+')');try{
-let text='',pp=0;const n=f.name.toLowerCase();
+let text='',pp=0,need=0;const n=f.name.toLowerCase();
 if(n.endsWith('.pdf')){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;pp=pdf.numPages;
 for(let i=1;i<=pdf.numPages;i++){const c=await(await pdf.getPage(i)).getTextContent();text+=c.items.map(x=>x.str+(x.hasEOL?' ':'')).join('').replace(/\s+/g,' ').trim()+'\n'}}
 else if(n.endsWith('.docx')){text=(await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value}
 else text=await f.text();
 text=fixEnc(text);
-if(n.endsWith('.pdf')&&!qok(text)&&confirm('Bu PDF-in mətni oxunmur (şrift kodlaşdırması pozuqdur və ya skan olunub). Şəkildən oxuma (OCR) ilə oxuyaq? Yavaşdır (səhifə başına bir neçə saniyə) və internet lazımdır.')){const o=await ocrPdf(f);if(o)text=o}
-if(text.trim().length<20){toast('Mətn tapılmadı (skan olunmuş PDF ola bilər)');continue}
+if(n.endsWith('.pdf')&&(text.trim().length<20||!qok(text)))need=1;
+if(text.trim().length<20){if(n.endsWith('.pdf'))text='(PDF-in mətni oxunmadı. OCR gözlənilir.)';else{toast('Mətn tapılmadı');continue}}
 const tt=f.name.replace(/\.[^.]+$/,'').replace(/_/g,' ');const dup=books.find(x=>x.sz===f.size&&x.title==tt);if(dup){if(qok(dup.text)){toast('Bu kitab artıq yüklənib');continue}books=books.filter(x=>x!==dup);await tx('readwrite',st=>st.delete(dup.id))}
 const b={id:Date.now()+Math.random(),title:tt,author:'',color:'#'+['7b2d26','1f4e79','2e5d3a','5b3a7a','8a5a1e','1d5c63'][books.length%6],emoji:EMO[books.length%EMO.length],pattern:'plain',text,pos:0,st:'want',cat:'Digər',sz:f.size,pp,added:Date.now()};
-books.push(b);await put(b);draw()}catch(err){toast('Fayl açılmadı')}}e.target.value=''};
+if(need)b.pdf=f;books.push(b);await put(b);draw();if(need&&confirm('Bu PDF-in mətni oxunmur (şrifti pozuqdur və ya skan olunub). Səhifələri şəkil kimi oxuyaq (OCR)? Yavaşdır, internet lazımdır. İstəməsən, sonra ✎ menyusundan başlaya bilərsən.'))await runOcr(b)}catch(err){toast('Fayl açılmadı')}}e.target.value=''};
 /* redaktə */
 let eb=null,eImg='';function openEd(b){eb=b;eImg=b.img||'';$('eH').checked=!!b.hide;$('eSt').value=b.st||'want';$('eCt').value=b.cat||'Digər';$('eRt').value=b.rt||0;$('eDi').value=b.diary||'';$('eT').value=b.title;$('eA').value=b.author;$('eC').value=b.color;$('eE').value=b.emoji;$('eP').value=b.pattern;$('md').hidden=false}
 $('eX').onclick=()=>$('md').hidden=true;
@@ -271,7 +272,7 @@ $('tm').onclick=()=>{if(T.on){T.on=0;clearInterval(T.iv);tmShow();return}if(!T.e
 $('bm').onclick=()=>{const r=tot>1?sp/tot:0;cur.bm=cur.bm||[];const i=cur.bm.findIndex(m=>Math.abs(m.r-r)<.5/tot);if(i>=0){cur.bm.splice(i,1);toast('Əlfəcin silindi')}else{cur.bm.push({r,d:Date.now()});toast('🔖 Əlfəcin əlavə olundu')}put(cur)};
 $('nt').onpointerdown=e=>e.preventDefault();
 $('nt').onclick=()=>{const t=String(getSelection()).trim();if(!t){toast('Əvvəlcə mətnin bir hissəsini seç');return}const c=prompt('Şərhin (boş buraxa bilərsən):','');if(c===null)return;cur.notes=cur.notes||[];cur.notes.push({t:t.slice(0,600),c,r:tot>1?sp/tot:0,pg:sp+1,d:Date.now()});put(cur);getSelection().removeAllRanges();toast('✍ Qeyd saxlanıldı')};
-$('bk').onclick=()=>{const bl=new Blob([JSON.stringify({v:1,books,S})],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='librum-ehtiyat-'+day()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('💾 Ehtiyat nüsxə hazırlandı')};
+$('bk').onclick=()=>{const bl=new Blob([JSON.stringify({v:1,books,S},(k,v)=>k=='pdf'?undefined:v)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='librum-ehtiyat-'+day()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('💾 Ehtiyat nüsxə hazırlandı')};
 $('rs').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.books))throw 0;if(!confirm('Diqqət: mövcud kitablar və parametrlər silinib ehtiyat nüsxədəkilərlə əvəz olunacaq. Davam edək?'))return;await tx('readwrite',s=>s.clear());for(const b of d.books)await put(b);S=Object.assign({theme:'stars',shelf:'wood'},d.S);saveS();location.reload()}catch(x){toast('Fayl düzgün ehtiyat nüsxə deyil')}};
 $('bgf').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);try{S.bgimg=c.toDataURL('image/jpeg',.7);localStorage.setItem('kx-s',JSON.stringify(S))}catch(x){S.bgimg='';toast('Şəkil çox böyükdür')}applyS()};im.src=u};
 $('an').onclick=()=>{S.anim=S.anim===false;saveS();applyS();$('an').textContent=S.anim===false?'✨ Animasiya: söndürülüb':'✨ Animasiya: açıq'};
@@ -425,6 +426,27 @@ for(let i=1;i<=pdf.numPages&&!stop;i++){const pg=await pdf.getPage(i),vp=pg.getV
 const r=await w.recognize(c);text+=r.data.text.split(/\n\s*\n/).map(x=>x.replace(/\s*\n\s*/g,' ').trim()).filter(Boolean).join('\n')+'\n';$('ob').style.width=(i/pdf.numPages*100)+'%';$('ot').textContent='🔎 OCR: səhifə '+i+' / '+pdf.numPages}
 }catch(e){toast('OCR işləmədi (internet və ya brauzer məhdudiyyəti)');text=''}
 try{w&&await w.terminate()}catch(e){}bar.remove();if(stop&&text)toast('OCR dayandırıldı, oxunan hissə əlavə olunur');return text}
+
+/* ===== LİBRUM 5: davamlı OCR (səhifə-səhifə, yarımçıq qalsa davam edir) ===== */
+async function runOcr(b){
+if(!(b.pdf instanceof Blob)){toast('Bunun üçün həmin PDF faylını yenidən yüklə');return}
+let L=b.oc&&b.oc.l;if(!L){L={'1':'aze','2':'rus','3':'tur','4':'eng','5':'rus+aze'}[prompt('Kitabın dili: 1 = Azərbaycan, 2 = Rus, 3 = Türk, 4 = İngilis, 5 = Rus və Azərbaycan','1')];if(!L)return}
+const bar=document.createElement('div');bar.style.cssText='position:fixed;left:8px;right:8px;bottom:70px;z-index:48;background:#241a2e;color:#fff;border:1px solid #fff4;border-radius:12px;padding:10px;font-size:14px';
+bar.innerHTML='<div id="ot">🔎 OCR hazırlanır…</div><div style="height:8px;background:#fff3;border-radius:5px;margin:8px 0"><div id="ob" style="height:100%;width:0;background:#8fb8ff;border-radius:5px"></div></div><small>Tətbiqi bağlama. Dayandırsan, qaldığı yerdən davam edər.</small><br><button id="ox" style="margin-top:6px">Dayandır</button>';document.body.append(bar);let stop=0;$('ox').onclick=()=>{stop=1};
+let wl=null,w=null,fin=0,text=b.oc?b.oc.text:'';try{wl=await navigator.wakeLock.request('screen')}catch(e){}
+try{if(!window.Tesseract)await loadJS('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const pdf=await pdfjsLib.getDocument({data:await b.pdf.arrayBuffer()}).promise,old=(b.text||'').split('\n'),good=old.length>=pdf.numPages;
+for(let i=(b.oc?b.oc.i:0)+1;i<=pdf.numPages&&!stop;i++){
+let t=good?old[i-1]:'';
+if(!(t&&t.length>30&&!t.includes('\uFFFD')&&qok(t))){if(!w)w=await Tesseract.createWorker(L);const pg=await pdf.getPage(i),vp=pg.getViewport({scale:2}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+const r=await w.recognize(c);t=r.data.text.split(/\n\s*\n/).map(x=>x.replace(/\s*\n\s*/g,' ').trim()).filter(Boolean).join('\n')}
+text+=t+'\n';b.oc={i,text,l:L};$('ob').style.width=(i/pdf.numPages*100)+'%';$('ot').textContent='🔎 OCR: səhifə '+i+' / '+pdf.numPages;if(i%8==0)await put(b);if(i==pdf.numPages)fin=1}
+}catch(e){toast('OCR işləmədi (internet və ya brauzer məhdudiyyəti). Sonra yenidən yoxla')}
+try{w&&await w.terminate()}catch(e){}try{wl&&wl.release()}catch(e){}bar.remove();
+if(fin){b.text=text.trim();delete b.oc;delete b.pdf;b.pos=0;await put(b);draw();toast(qok(b.text)?'✅ OCR bitdi':'OCR bitdi, amma mətn hələ də səliqəsizdir: dil səhv seçilmiş ola bilər')}
+else{await put(b);toast('OCR dayandı. ✎ → OCR düyməsi qaldığı yerdən davam edir')}}
+$('eOc').onclick=()=>{$('md').hidden=true;runOcr(eb)};
 (async()=>{applyS();if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});const r=await tx('readonly',s=>s.getAll());books=r||[];initUI();setTab('all')})();
 </script>
 </body>
